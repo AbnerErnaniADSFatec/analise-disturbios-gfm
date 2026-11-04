@@ -22,6 +22,10 @@ from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 from sklearn.preprocessing import Normalizer, StandardScaler
 
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
 def read_gdf(file):
     samples = pd.read_csv(file)
     if "geometry" in samples.keys():
@@ -699,6 +703,132 @@ def plot_reduced_embeddings_3d(
         loc="upper left",
         borderaxespad=0,
     )
+
+    plt.tight_layout()
+    plt.show()
+
+def plot_embeddings_density_smooth_2d(
+    gdf: gpd.GeoDataFrame,
+    label_col: str = None,
+    color_palette: dict | list = None,
+    title: str = "Relevo de Densidade dos Embeddings (2D KDE)",
+    figsize=(9, 7),
+    cmap: str = "viridis",
+    levels: int = 20,
+    thresh: float = 0.05,
+    bw_adjust: float = 1.4,
+    gridsize: int = 300,
+    show_contour_lines: bool = False,  # Linhas de contorno / curvas de nível
+    show_grid: bool = True,  # Linhas de grelha de fundo
+    contour_line_width: float = 0.8,  # Espessura das linhas de contorno (se ativas)
+):
+    """Gera um gráfico de relevo/acumulação contínua (Kernel Density Estimation 2D)
+
+    com opções para ocultar ou exibir linhas de grelha e linhas de contorno.
+    """
+    # 1. Identificação das colunas de dimensões reduzidas
+    cols_dims = [c for c in gdf.columns if c.startswith(("PCA_", "TSNE_"))]
+
+    if len(cols_dims) < 2:
+        raise ValueError(
+            f"O GeoDataFrame deve conter pelo menos 2 dimensões reduzidas. Encontradas: {cols_dims}"
+        )
+
+    dim_x, dim_y = cols_dims[0], cols_dims[1]
+
+    plt.figure(figsize=figsize)
+    sns.set_theme(style="white")
+
+    # 2. Plotagem do relevo preenchido
+    # linewidths=0 remove quaisquer arestas duras entre os patamares de cor
+    if label_col is None:
+        ax = sns.kdeplot(
+            data=gdf,
+            x=dim_x,
+            y=dim_y,
+            fill=True,
+            cmap=cmap,
+            levels=levels,
+            thresh=thresh,
+            bw_adjust=bw_adjust,
+            gridsize=gridsize,
+            linewidths=0,
+            cbar=True,
+            cbar_kws={"label": "Densidade / Acumulação"},
+        )
+
+        # Adiciona curvas de nível explícitas apenas se solicitado
+        if show_contour_lines:
+            sns.kdeplot(
+                data=gdf,
+                x=dim_x,
+                y=dim_y,
+                fill=False,
+                cmap=cmap,
+                levels=levels,
+                thresh=thresh,
+                bw_adjust=bw_adjust,
+                gridsize=gridsize,
+                linewidths=contour_line_width,
+                ax=ax,
+            )
+
+    else:
+        if label_col not in gdf.columns:
+            raise KeyError(
+                f"Coluna '{label_col}' não encontrada no GeoDataFrame."
+            )
+
+        ax = sns.kdeplot(
+            data=gdf,
+            x=dim_x,
+            y=dim_y,
+            hue=label_col,
+            palette=color_palette,
+            fill=True,
+            alpha=0.45,
+            levels=levels,
+            thresh=thresh,
+            bw_adjust=bw_adjust,
+            gridsize=gridsize,
+            linewidths=0,
+            common_norm=False,
+        )
+
+        # Adiciona curvas de nível por categoria se solicitado
+        if show_contour_lines:
+            sns.kdeplot(
+                data=gdf,
+                x=dim_x,
+                y=dim_y,
+                hue=label_col,
+                palette=color_palette,
+                fill=False,
+                levels=levels,
+                thresh=thresh,
+                bw_adjust=bw_adjust,
+                gridsize=gridsize,
+                linewidths=contour_line_width,
+                common_norm=False,
+                legend=False,
+                ax=ax,
+            )
+
+        sns.move_legend(
+            ax,
+            "upper left",
+            bbox_to_anchor=(1.02, 1),
+            title=label_col.capitalize(),
+            frameon=True,
+        )
+
+    # 3. Formatação
+    plt.title(title, fontsize=13, pad=12, fontweight="bold")
+    plt.xlabel(dim_x, fontsize=11, labelpad=8)
+    plt.ylabel(dim_y, fontsize=11, labelpad=8)
+
+    # Controlo da grelha de fundo
+    plt.grid(show_grid, linestyle="--", alpha=0.3)
 
     plt.tight_layout()
     plt.show()
