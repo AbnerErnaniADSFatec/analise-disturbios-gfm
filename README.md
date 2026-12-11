@@ -5,6 +5,13 @@ Análise de disturbios com base em geospatial foundation models.
 Ambiente de testes.
 
 ```
+pip install tqdm rioxarray requests aiohttp
+
+pip install geotessera geopandas shapely
+```
+
+
+```
 conda create --name acrp python=3.11
 
 pip install pyproj==3.7.2
